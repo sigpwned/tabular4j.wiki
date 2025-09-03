@@ -30,7 +30,7 @@ So, unlike Excel (where dates/times are numbers and you infer “temporal” fro
 
 You can use either the Simple API (org.odftoolkit.simple) or drop to ODFDOM (org.odftoolkit.odfdom.dom.*). The Simple API is, well, simpler.
 
-```
+```java
 enum FormatFamily { GENERAL, NUMERIC, TEMPORAL, TEXTUAL }
 
 public final class OdsCellReader {
