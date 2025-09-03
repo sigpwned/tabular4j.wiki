@@ -7,8 +7,8 @@ Right now, there is an "impedance mismatch" between how CSV and Excel are handle
 After looking into the Excel file format, it looks like something closer to this could get some mileage:
 
 * Values have type: String, Double, or Boolean. If the cell is populated, then exactly one would be present. Otherwise, exactly 0 would be present, and the cell is effectively null-valued. This is a direct match to the Excel format, and it's easy to see how CSV would be mapped to it (everything is a String). Excel's official format is every cell is one of: (string, boolean, numeric, error, formula). For formula, there is a cached value.
-* Formats are used as hints. In Excel, a format can be classified as date, elapsed, general, number, text. (See org.apache.poi.ss.format. CellFormatType. From a cell, use `CellFormatType type = CellFormat.getInstance(cell.getCellStyle().getDataFormatString()).getType();`, per ChatGPT).
-* A "new" universal value mapper can be defined that takes these values (String, Double, Boolean) and a format hint (DATE, ELAPSED, GENERAL, NUMBER, TEXT), and returns a T. This can work for CSV (value always String or null, and format hint always null). This can work for Excel (it's designed around it.) 
+* Formats are used as type hints. In Excel, a format can be classified as date, elapsed, general, number, text. (See org.apache.poi.ss.format. CellFormatType. From a cell, use `CellFormatType type = CellFormat.getInstance(cell.getCellStyle().getDataFormatString()).getType();`, per ChatGPT). These could easily be given as type hints, with similar values.
+* A "new" universal value mapper can be defined that takes these values (String, Double, Boolean) and a type hint (DATE, ELAPSED, GENERAL, NUMBER, TEXT), and returns a T. This can work for CSV (value always String or null, and format hint always null). This can work for Excel (it's designed around it.) 
 
 # Other Applications
 
@@ -16,7 +16,23 @@ It sounds like other apps could work in this framework, but do not share the act
 
 ## ODF
 
-For ODF, use ODF Toolkit https://tdf.github.io/odftoolkit/. 
+For ODF, use ODF Toolkit https://tdf.github.io/odftoolkit/.
+
+It looks like values have a "standard" format, and then a "formatted" format. This will help with type inferences, but may confuse formatting. For example:
+
+```xml
+<table:table-cell office:value-type="date"
+                  office:date-value="2025-09-03"
+                  table:style-name="ce1">
+  <text:p>09/03/2025</text:p>
+</table:table-cell>
+
+<table:table-cell office:value-type="time"
+                  office:time-value="PT11H34M"
+                  table:style-name="ce2">
+  <text:p>11:34 AM</text:p>
+</table:table-cell>
+```
 
 From ChatGPT:
 
@@ -82,6 +98,36 @@ public final class OdsCellReader {
   }
 }
 ```
+---
+
+📋 The official value types (ODF 1.2 / 1.3)
+	•	string
+For text values.
+Stored in <text:p> content, no office:* value attribute.
+	•	boolean
+For true/false values.
+Uses office:boolean-value="true|false".
+	•	float
+For general numbers.
+Uses office:value="…" with an XML decimal (e.g. "123.45").
+	•	currency
+For currency amounts.
+Uses office:value="…", plus office:currency="USD" (ISO 4217 code).
+	•	percentage
+For percentages.
+Stored as a normalized fraction in office:value (e.g. "0.15" for 15%).
+	•	date
+For dates or datetimes.
+Uses office:date-value="YYYY-MM-DD" or full ISO-8601 datetime (2025-09-03T14:23:00Z).
+	•	time
+For times or durations.
+Uses office:time-value="PT11H34M00S" (ISO-8601 duration).
+
+⸻
+
+🧩 Extras / edge cases
+	•	void is defined in the schema for “no value” (rare; usually spreadsheets just leave the attribute off).
+	•	Formula cells still use one of the above types for the cached result. The formula itself is in table:formula="…".
 
 # Do not support
 
